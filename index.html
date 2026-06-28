@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nocchi & Umgebung — Reise- und Drohnen-Guide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --bg:#faf6ef;
+    --card:#fffdf9;
+    --ink:#3a322b;
+    --muted:#857a6c;
+    --line:#e7ddcd;
+    --terra:#c25a38;
+    --terra-d:#a8492b;
+    --sea:#2a8ba3;
+    --olive:#6b7a4f;
+    --gold:#b88a2f;
+    --plum:#8a5a8f;
+    --green:#4f8a5b;
+    --shadow:0 6px 22px rgba(80,55,30,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+
+  /* Header */
+  header.hero{
+    background:linear-gradient(135deg,#c25a38 0%,#a8492b 55%,#8a3b22 100%);
+    color:#fff;padding:38px 0 30px;position:relative;overflow:hidden;
+  }
+  header.hero::after{
+    content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;
+    background:radial-gradient(circle,rgba(255,255,255,.16),transparent 70%);border-radius:50%;
+  }
+  .hero h1{margin:0 0 6px;font-size:2.05rem;letter-spacing:-.5px}
+  .hero .pin{font-size:1rem;opacity:.92;margin:0 0 14px}
+  .hero p.lead{max-width:680px;margin:0;opacity:.95;font-size:1.02rem}
+  .hero .stats{display:flex;gap:26px;margin-top:18px;flex-wrap:wrap}
+  .hero .stats div{font-size:.86rem;opacity:.9}
+  .hero .stats b{display:block;font-size:1.5rem;line-height:1.1}
+
+  /* Controls */
+  .controls{position:sticky;top:0;z-index:600;background:rgba(250,246,239,.95);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 0;}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:7px 13px;border-radius:999px;font-size:.86rem;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;transition:.15s;white-space:nowrap;
+  }
+  .chip:hover{border-color:var(--terra)}
+  .chip.active{background:var(--terra);color:#fff;border-color:var(--terra)}
+  .chip .dot{width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.85}
+  .chip .n{opacity:.6;font-size:.78rem}
+  .searchbox{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .searchbox input{
+    border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;
+    font-size:.88rem;width:190px;outline:none;color:var(--ink);
+  }
+  .searchbox input:focus{border-color:var(--terra)}
+
+  /* Map */
+  #map{height:360px;width:100%;border-radius:14px;margin:18px 0 6px;box-shadow:var(--shadow);z-index:1}
+  .maphint{font-size:.78rem;color:var(--muted);margin:0 0 14px}
+
+  /* Section headings */
+  .secthead{display:flex;align-items:baseline;gap:10px;margin:26px 0 4px}
+  .secthead h2{margin:0;font-size:1.25rem}
+  .secthead .ico{font-size:1.25rem}
+  .secthead .desc{color:var(--muted);font-size:.85rem}
+
+  /* Grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;margin:14px 0 8px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;transition:.18s;
+  }
+  .card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(80,55,30,.16)}
+  .card .top{padding:15px 16px 0}
+  .card .tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+  .tag{font-size:.7rem;font-weight:600;padding:3px 9px;border-radius:999px;color:#fff;letter-spacing:.2px}
+  .card h3{margin:0 0 3px;font-size:1.08rem}
+  .card .meta{font-size:.78rem;color:var(--muted);margin-bottom:9px;display:flex;gap:12px;flex-wrap:wrap}
+  .card .meta b{color:var(--terra-d)}
+  .card .body{padding:0 16px;font-size:.9rem;color:#4a4138;flex:1}
+  .card .drone{
+    margin:12px 16px 0;padding:10px 12px;border-radius:10px;font-size:.82rem;
+    background:#fbf0e9;border:1px solid #f0d9cc;
+  }
+  .card .drone .dh{font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  .badge{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff}
+  .b-ok{background:var(--green)}
+  .b-care{background:var(--gold)}
+  .b-no{background:#b23b3b}
+  .card .links{display:flex;gap:8px;padding:14px 16px 16px;margin-top:auto;flex-wrap:wrap}
+  .btn{
+    flex:1;min-width:120px;text-align:center;text-decoration:none;font-size:.82rem;font-weight:600;
+    padding:8px 10px;border-radius:9px;transition:.15s;border:1px solid transparent;
+  }
+  .btn-map{background:var(--sea);color:#fff}
+  .btn-map:hover{background:#23788d}
+  .btn-vid{background:#fff;color:var(--terra-d);border-color:var(--line)}
+  .btn-vid:hover{border-color:var(--terra)}
+
+  /* Booking cards */
+  .prov{font-size:.66rem;font-weight:700;padding:3px 8px;border-radius:6px;color:#fff;letter-spacing:.3px}
+  .p-gyg{background:#ff5533}
+  .p-viator{background:#1a936f}
+  .p-local{background:#7a6a52}
+  .card .price{font-weight:700;color:var(--terra-d);font-size:.9rem}
+  .btn-book{background:var(--terra);color:#fff}
+  .btn-book:hover{background:var(--terra-d)}
+  .bookbanner{background:#fbf0e9;border:1px solid #f0d9cc;border-radius:12px;
+    padding:12px 16px;font-size:.85rem;color:#6a5a4a;margin:16px 0 4px;display:none;line-height:1.45}
+
+  .empty{text-align:center;color:var(--muted);padding:50px 0;display:none}
+
+  footer{margin:40px 0 30px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
+  footer a{color:var(--terra-d)}
+
+  @media(max-width:640px){
+    .hero h1{font-size:1.6rem}
+    .searchbox{margin-left:0;width:100%}
+    .searchbox input{width:100%}
+    #map{height:300px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>🇮🇹 Nocchi & Umgebung</h1>
+    <p class="pin">📍 Camaiore (LU), Toskana · alles im Umkreis von ~100 km</p>
+    <p class="lead">Dein persönlicher Reise- &amp; Drohnen-Guide für die Versilia-Küste und die Apuanischen Alpen. Aktivitäten, Strände, E-Bike-Touren, Sehenswürdigkeiten — und die besten <b>Flyspots für die Drohne</b> mit ehrlichem Legal-Check.</p>
+    <div class="stats">
+      <div><b id="statCount">0</b>Orte &amp; Aktivitäten</div>
+      <div><b id="statDrone">0</b>Drohnen-Flyspots</div>
+      <div><b>~100</b>km Radius</div>
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <div class="filters" id="filters">
+      <button class="chip active" data-f="all"><span class="dot"></span>Alle <span class="n" id="n-all"></span></button>
+      <button class="chip" data-f="drohne"><span class="dot" style="color:var(--terra)"></span>🚁 Drohnen-Flyspots <span class="n" id="n-drohne"></span></button>
+      <button class="chip" data-f="strand"><span class="dot" style="color:var(--sea)"></span>🏖️ Strand &amp; Meer <span class="n" id="n-strand"></span></button>
+      <button class="chip" data-f="ebike"><span class="dot" style="color:var(--olive)"></span>🚲 E-Bike &amp; Rad <span class="n" id="n-ebike"></span></button>
+      <button class="chip" data-f="stadt"><span class="dot" style="color:var(--gold)"></span>🏛️ Stadttour <span class="n" id="n-stadt"></span></button>
+      <button class="chip" data-f="sehen"><span class="dot" style="color:var(--plum)"></span>👀 Sehenswürdigkeiten <span class="n" id="n-sehen"></span></button>
+      <button class="chip" data-f="natur"><span class="dot" style="color:var(--green)"></span>🥾 Natur &amp; Outdoor <span class="n" id="n-natur"></span></button>
+      <button class="chip" data-f="buchen"><span class="dot" style="color:var(--terra)"></span>🎟️ Buchen <span class="n" id="n-buchen"></span></button>
+      <div class="searchbox">
+        <input id="search" type="search" placeholder="🔎 Suchen (z.B. Carrara, Strand)…" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="mapwrap">
+    <div id="map"></div>
+    <p class="maphint">Tipp: Klick auf einen Marker für Details. 🚁 = Drohnen-Flyspot · Farbe = Kategorie. Filter oben wirken auch auf die Karte.</p>
+  </div>
+  <div class="bookbanner" id="bookbanner">🎟️ <b>Direkt buchen.</b> Preise sind ungefähre Ab-Preise pro Person. Bei GetYourGuide &amp; Viator gilt meist <b>„Jetzt reservieren &amp; später zahlen"</b> + kostenlose Stornierung bis 24 Std. vorher. Lokale Anbieter buchst du per Website, Telefon oder Mail.</div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">Keine Treffer — Filter oder Suche zurücksetzen.</div>
+
+  <footer>
+    <p><b>⚠️ Drohnen in Italien — kurz &amp; wichtig:</b> Registrierung als Betreiber im <a href="https://www.d-flight.it" target="_blank" rel="noopener">d-flight</a>/ENAC-Portal ist Pflicht (auch für Kamera-Drohnen unter 250 g). Max. Flughöhe <b>120 m AGL</b>, immer in Sichtweite (VLOS), nicht über Menschenansammlungen. Haftpflicht-Versicherung vorgeschrieben. Sperrzonen vor dem Flug auf der <a href="https://www.d-flight.it" target="_blank" rel="noopener">d-flight-Karte</a> prüfen (rot = verboten, gelb = eingeschränkt, grün = erlaubt). <b>Cinque-Terre-Nationalpark = Flugverbot</b> (Grenze reicht weit aufs Meer). Die Hinweise hier sind keine Rechtsberatung — vor jedem Flug selbst checken.</p>
+    <p>Entfernungen sind ungefähre Fahrtstrecken ab Nocchi. Karten-Links öffnen Google Maps, Video-Links eine YouTube-Suche. Selbst gebaut für deinen Trip 🍝🍷</p>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CAT = {
+  drohne:{label:"Drohnen-Flyspot", color:"#c25a38"},
+  strand:{label:"Strand & Meer",    color:"#2a8ba3"},
+  ebike: {label:"E-Bike & Rad",     color:"#6b7a4f"},
+  stadt: {label:"Stadttour",        color:"#b88a2f"},
+  sehen: {label:"Sehenswürdigkeit", color:"#8a5a8f"},
+  natur: {label:"Natur & Outdoor",  color:"#4f8a5b"},
+};
+const NOCCHI = [43.9163, 10.3155];
+
+// drone status: ok = grünes Licht (mit Standardregeln), care = mit Vorsicht/Auflagen, no = i.d.R. verboten
+const SPOTS = [
+  // ---- Drohnen-Flyspots (Highlights) ----
+  {
+    name:"Marmorbrüche von Carrara (Cava Fantiscritti)", area:"Carrara", dist:"~40 km",
+    tags:["drohne","sehen","natur"], lat:44.0905, lng:10.1290,
+    desc:"Die spektakulärsten Luftaufnahmen der Region: schneeweiße Marmorterrassen, die sich in die Berge schneiden — wie eine Mondlandschaft. Optisch das Beste, was die Drohne hier sehen kann. Auch ohne Drohne lohnt die Höhlen-/Steinbruchtour.",
+    drone:{status:"care", note:"Aktive, private Steinbrüche mit LKW-Verkehr & Sprengungen — nicht über Arbeitsbereiche/Menschen fliegen. Früh morgens am Wochenende ist es ruhig. Sicherheitsabstand halten, d-flight-Zone prüfen."}
+  },
+  {
+    name:"Campocecina / Apuanische Alpen", area:"Carrara", dist:"~50 km",
+    tags:["drohne","natur","sehen"], lat:44.0840, lng:10.1170,
+    desc:"Panorama-Balkon über den Apuanischen Alpen mit Blick bis zum Meer und (an klaren Tagen) zu Cinque Terre. Berggrate, Wolkenmeer und Marmorgipfel — Traum für Sonnenauf-/untergänge.",
+    drone:{status:"ok", note:"Weites, offenes Bergterrain abseits von Menschen — meist unproblematisch. Wind in der Höhe beachten, 120 m AGL einhalten."}
+  },
+  {
+    name:"Lago di Vagli (versunkenes Dorf)", area:"Garfagnana", dist:"~50 km",
+    tags:["drohne","natur","sehen"], lat:44.0193, lng:10.2592,
+    desc:"Türkisfarbener Stausee in den Bergen — darunter liegt das Geisterdorf Fabbriche di Careggine, das nur bei abgelassenem See auftaucht (zuletzt 1994, evtl. wieder 2026). Brücke, Bergkulisse und Wasserfarbe sind aus der Luft fantastisch.",
+    drone:{status:"ok", note:"Ländliche Berggegend, offenes Wasser — gute Bedingungen. Abstand zu Besuchern auf der Ponte di Vagli halten."}
+  },
+  {
+    name:"Monte Forato & Apuan-Grate", area:"Apuanische Alpen", dist:"~35 km",
+    tags:["drohne","natur"], lat:44.0210, lng:10.3050,
+    desc:"Der natürliche Felsbogen 'Monte Forato' und die zerklüfteten Grate der Apuanen — dramatische Berglinien, ideal für cineastische Drohnen-Reveals.",
+    drone:{status:"ok", note:"Unbewohntes Bergland, sehr drohnenfreundlich. Höhenwind & Notlandeplätze einplanen, VLOS halten."}
+  },
+  {
+    name:"Lago di Massaciuccoli & Torre del Lago", area:"Massaciuccoli", dist:"~15 km",
+    tags:["drohne","natur","sehen"], lat:43.8236, lng:10.3286,
+    desc:"Großer, flacher See im Naturpark Migliarino — Schilfgürtel, Stege, Spiegelungen und Vogelwelt. Hier lebte Puccini. Wunderschön bei Morgennebel und im Abendlicht von oben.",
+    drone:{status:"care", note:"Teile sind Naturschutzgebiet (Parco di Migliarino) — am Seeufer/Schutzzonen kann Fliegen eingeschränkt sein. d-flight prüfen, nicht über Vogelkolonien stören."}
+  },
+
+  // ---- Strand & Meer ----
+  {
+    name:"Lido di Camaiore — Strand & Pier", area:"Lido di Camaiore", dist:"~7 km",
+    tags:["strand","drohne"], lat:43.8889, lng:10.2700,
+    desc:"Dein nächster Strand: goldener Sand, flaches Wasser, Strandbäder (stabilimenti) und freie Abschnitte. Der Pontile Bellavista Vittoria mit Blick auf die Apuanen ist top für Sonnenuntergänge.",
+    drone:{status:"care", note:"Im Sommer voller Strand = keine Flüge über Menschen. Früh morgens oder Nebensaison am leeren Strand/über dem Pier möglich. Strand-Promenade ist oft bebaute/belebte Zone."}
+  },
+  {
+    name:"Forte dei Marmi", area:"Forte dei Marmi", dist:"~15 km",
+    tags:["strand","stadt"], lat:43.9586, lng:10.1681,
+    desc:"Der schicke, mondäne Badeort der Versilia: edle Strandclubs, der berühmte Wochenmarkt (Mi & So), eleganter Pier und Designerläden. Perfekt für einen Bummel + Aperitivo.",
+    drone:null
+  },
+  {
+    name:"Viareggio — Promenade & Liberty", area:"Viareggio", dist:"~12 km",
+    tags:["strand","stadt","ebike"], lat:43.8662, lng:10.2503,
+    desc:"Lange Jugendstil-Promenade (Passeggiata), breiter Strand, Cafés und im Februar der berühmte Karneval. Schön zum Flanieren, Radeln und Eis essen.",
+    drone:null
+  },
+  {
+    name:"Marina di Pisa & Mündung Arno", area:"Marina di Pisa", dist:"~40 km",
+    tags:["strand","sehen"], lat:43.6739, lng:10.2772,
+    desc:"Ruhigerer Küstenort mit Felsbuhnen, schönem Sonnenuntergang übers Meer und der wilden Arno-Mündung im Naturpark San Rossore. Weniger Trubel als die Versilia-Hotspots.",
+    drone:null
+  },
+
+  // ---- E-Bike & Radtouren ----
+  {
+    name:"E-Bike-Tour Versilia-Küste", area:"ab Lido di Camaiore", dist:"vor der Haustür",
+    tags:["ebike","strand"], lat:43.8889, lng:10.2667,
+    desc:"Klassiker: an der Küste entlang von Lido di Camaiore über Viareggio rollen, ins Hinterland auf Feldwegen und zum Lago di Massaciuccoli (Puccini-Haus). Viele Verleiher & geführte Touren direkt vor Ort.",
+    drone:null
+  },
+  {
+    name:"Radtour auf der Stadtmauer von Lucca", area:"Lucca", dist:"~25 km",
+    tags:["ebike","stadt"], lat:43.8430, lng:10.5020,
+    desc:"Eine der schönsten Radrunden Italiens: die komplett begehbare, baumgesäumte Renaissance-Stadtmauer (~4 km) umrundet die Altstadt. Räder gibt's überall am Tor zu mieten.",
+    drone:null
+  },
+  {
+    name:"Radweg Forte dei Marmi → Lago di Porta", area:"Forte dei Marmi", dist:"~15 km",
+    tags:["ebike","natur"], lat:43.9740, lng:10.1860,
+    desc:"Entspannte E-Bike-Route am Versilia-Fluss entlang zum Naturschutzgebiet Lago di Porta — Feuchtbiotop mit Stegen und Vögeln, flach und familientauglich.",
+    drone:null
+  },
+
+  // ---- Stadttouren ----
+  {
+    name:"Lucca — Altstadt & Türme", area:"Lucca", dist:"~25 km",
+    tags:["stadt","sehen"], lat:43.8430, lng:10.5079,
+    desc:"Bezaubernde, autofreie Altstadt: die ovale Piazza dell'Anfiteatro, der baumbewachsene Torre Guinigi, Dom und gemütliche Gassen. Ideal für einen halben Tag.",
+    drone:{status:"no", note:"Dicht bebautes Stadtzentrum mit Menschenmengen — Drohne hier praktisch tabu. Für Luftbilder besser oberhalb/außerhalb der Stadt."}
+  },
+  {
+    name:"Pisa — Piazza dei Miracoli", area:"Pisa", dist:"~35 km",
+    tags:["stadt","sehen"], lat:43.7230, lng:10.3966,
+    desc:"Der schiefe Turm, Dom und Baptisterium auf dem grünen 'Feld der Wunder'. Pflicht-Foto, dann durch die Altstadt und ans Arno-Ufer. Früh kommen, um den Massen zu entgehen.",
+    drone:{status:"no", note:"UNESCO-Stätte + Menschenmengen + Nähe zum Flughafen Pisa (San Giusto) = Flugverbotszone. Nicht fliegen."}
+  },
+  {
+    name:"Pietrasanta — Künstlerstädtchen", area:"Pietrasanta", dist:"~10 km",
+    tags:["stadt","sehen"], lat:43.9597, lng:10.2289,
+    desc:"Die 'kleine Athen' der Versilia: Marmor-Bildhauerei, Galerien, Skulpturen auf der Piazza und schicke Cafés vor Bergkulisse. Sehr charmant für Abend-Aperitivo.",
+    drone:null
+  },
+  {
+    name:"Barga — eines der schönsten Dörfer", area:"Garfagnana", dist:"~50 km",
+    tags:["stadt","sehen"], lat:44.0747, lng:10.4811,
+    desc:"Mittelalterliches Hügelstädtchen ('borgo più bello d'Italia') mit Dom oben am Berg und Panoramablick über die Garfagnana zu den Apuanen. Ruhig und fotogen.",
+    drone:{status:"care", note:"Über dem bewohnten Ortskern nicht fliegen; von außerhalb mit Blick auf den Borgo vor Bergkulisse gut machbar."}
+  },
+
+  // ---- Sehenswürdigkeiten / Tagesausflüge ----
+  {
+    name:"Cinque Terre (Monterosso al Mare)", area:"Ligurien", dist:"~70 km",
+    tags:["sehen","strand","drohne"], lat:44.1461, 'lng':9.6543,
+    desc:"Die berühmten bunten Küstendörfer an Steilklippen — perfekter Tagesausflug (am besten mit Zug ab La Spezia). Monterosso hat als einziges einen richtigen Strand.",
+    drone:{status:"care", note:"Der gesamte Cinque-Terre-Nationalpark ist Flugverbotszone (Grenze reicht weit aufs Meer). Nur Monterosso liegt knapp außerhalb des Parks — Fliegen nur mit A2-Zeugnis & Sorgfalt, sonst Drohne in der Tasche lassen."}
+  },
+  {
+    name:"Portovenere", area:"Ligurien", dist:"~70 km",
+    tags:["sehen","drohne"], lat:44.0508, lng:9.8378,
+    desc:"UNESCO-Hafenstädtchen mit bunten Häuserfronten, der Kirche San Pietro auf dem Felsvorsprung und der Byron-Grotte. Oft ruhiger und genauso fotogen wie Cinque Terre.",
+    drone:{status:"care", note:"Liegt außerhalb des Cinque-Terre-Parks, ist aber dicht bebaut/belebt. Über See & Klippen abseits von Menschen mit Vorsicht möglich — d-flight prüfen."}
+  },
+  {
+    name:"Sant'Anna di Stazzema", area:"Apuanische Alpen", dist:"~25 km",
+    tags:["sehen","natur"], lat:43.9869, lng:10.2728,
+    desc:"Stilles Bergdorf mit Friedensmuseum (Gedenkstätte) und großartigem Blick über die Versilia bis zum Meer. Berührend und landschaftlich schön.",
+    drone:{status:"care", note:"Pietätvolle Gedenkstätte — am Denkmal/über Besuchern nicht fliegen. Landschaftsaufnahmen der Berge abseits davon sind ok."}
+  },
+  {
+    name:"Grotta del Vento", area:"Garfagnana", dist:"~50 km",
+    tags:["natur","sehen"], lat:44.0269, lng:10.4031,
+    desc:"Beeindruckende Tropfsteinhöhle mit geführten Touren (1–3 Std.) tief in den Berg. Die Anfahrt durch die enge Bergschlucht ist schon ein Erlebnis.",
+    drone:{status:"care", note:"Höhle = drinnen kein Flug. Außen das wilde Bergtal (Turrite) abseits der Straße fotogen aus der Luft."}
+  },
+  {
+    name:"Eremo di Calomini", area:"Garfagnana", dist:"~48 km",
+    tags:["sehen","natur"], lat:44.0411, lng:10.3853,
+    desc:"Spektakuläre, halb in die Felswand gebaute Einsiedelei/Kloster — wirkt wie aus einem Film. Kurzer Stopp mit großer Wirkung, gut kombinierbar mit Grotta del Vento.",
+    drone:{status:"care", note:"Über dem Kloster/Besuchern Zurückhaltung; die in den Fels gebaute Fassade von gegenüber ist aber ein starkes Drohnen-Motiv."}
+  },
+  {
+    name:"Florenz (Firenze)", area:"Florenz", dist:"~95 km",
+    tags:["stadt","sehen"], lat:43.7696, lng:11.2558,
+    desc:"Großer Tagesausflug an die Grenze des 100-km-Radius: Duomo, Ponte Vecchio, Uffizien, Michelangelos David. Am besten früh mit dem Zug los.",
+    drone:{status:"no", note:"Großstadt-Zentrum, UNESCO, Menschenmengen — Flugverbot. Keine Drohne."}
+  },
+  {
+    name:"Lerici & Golfo dei Poeti", area:"Ligurien", dist:"~65 km",
+    tags:["strand","sehen"], lat:44.0758, lng:9.9111,
+    desc:"Hübscher Badeort am 'Golf der Dichter' mit Burg, bunter Bucht und der traumhaften Nachbarbucht San Terenzo. Schöne Alternative/Ergänzung zu Cinque Terre.",
+    drone:{status:"care", note:"Außerhalb des Cinque-Terre-Parks, aber im Sommer belebte Buchten. Über offenem Meer abseits von Booten/Menschen mit Vorsicht — d-flight prüfen."}
+  },
+  {
+    name:"Montecatini Terme & Alto", area:"Montecatini", dist:"~45 km",
+    tags:["sehen","stadt"], lat:43.8822, 'lng':10.7714,
+    desc:"Eleganter Thermen-Kurort der Belle Époque. Mit der historischen Standseilbahn hoch nach Montecatini Alto — mittelalterliches Dorf mit Panoramablick und Piazza-Cafés.",
+    drone:null
+  },
+];
+
+/* ---------- Buchbare Aktivitäten ---------- */
+const BOOK_PROV = {
+  gyg:    {label:"GetYourGuide", cls:"p-gyg"},
+  viator: {label:"Viator",       cls:"p-viator"},
+  local:  {label:"Lokal",        cls:"p-local"},
+};
+const BOOKINGS = [
+  { name:"E-Bike Verleih & geführte Touren Versilia", area:"Versilia / Lido di Camaiore", type:"🚲 E-Bike", color:CAT.ebike.color,
+    prov:"gyg", price:"ab ca. €35", desc:"E-Bikes mieten oder geführte Touren entlang der Küste, ins Hinterland und zu den Apuanen. Mehrere Anbieter direkt vor Ort.",
+    url:"https://www.getyourguide.com/versilia-l32427/" },
+  { name:"Fahrrad-Tour Viareggio → Lucca (Radweg)", area:"ab Viareggio", type:"🚲 Radtour", color:CAT.ebike.color,
+    prov:"gyg", price:null, desc:"Pedal-/E-Bike-Tour auf dem Radweg von der Küste bis in die Altstadt von Lucca — ca. 4 Std., geführt.",
+    url:"https://www.getyourguide.com/viareggio-l103422/" },
+  { name:"Massaciuccoli: Elektroboot-Tour + Weinprobe", area:"Lago di Massaciuccoli", type:"⛵ Bootstour", color:CAT.strand.color,
+    prov:"gyg", price:"ab ca. €55", desc:"Leise mit dem Elektroboot durch das Schilf-Naturschutzgebiet (Puccini-Land), inkl. lokaler Weinprobe & Keksen. ~2 Std.",
+    url:"https://www.getyourguide.com/viareggio-l103422/massaciuccoli-marshes-electric-boat-tour-with-wine-tasting-t710382/" },
+  { name:"Viareggio: Sonnenuntergangs-Kanutour + Aperitif", area:"Viareggio", type:"🛶 Kanu", color:CAT.strand.color,
+    prov:"gyg", price:"ab ca. €55", desc:"Kanutour durchs Naturreservat im Abendlicht mit Aperitivo. ~2,5 Std., perfekt zum Tagesausklang.",
+    url:"https://www.getyourguide.com/viareggio-l103422/" },
+  { name:"Whale & Dolphin Watching ab Viareggio", area:"Viareggio (Pelagos-Sanktuarium)", type:"🐬 Whale Watching", color:CAT.strand.color,
+    prov:"local", price:"ab ca. €45", desc:"Tagesausfahrt mit Meeresbiolog:innen ins Wal- & Delfinschutzgebiet Pelagos (Mai–Sept). Forschungsverein Cetus, Katamaran „Krill\".",
+    url:"https://www.cetusresearch.eu/" },
+  { name:"Cinque Terre & Portovenere — Bootstour ab La Spezia", area:"ab La Spezia", type:"⛵ Bootstour", color:CAT.strand.color,
+    prov:"gyg", price:"ab ca. €80", desc:"Ganztags mit dem Boot an den fünf Dörfern & Portovenere vorbei, Badestopps im türkisen Wasser, Focaccia & Wein an Bord.",
+    url:"https://www.getyourguide.com/la-spezia-l1348/cinque-terre-and-portovenere-boat-tour-t446227/" },
+  { name:"Cinque Terre — alle Bootstouren (Auswahl)", area:"Cinque Terre", type:"⛵ Bootstour", color:CAT.strand.color,
+    prov:"gyg", price:null, desc:"Übersicht aller buchbaren Bootsfahrten & Kreuzfahrten entlang der Cinque-Terre-Küste — vergleichen & passende auswählen.",
+    url:"https://www.getyourguide.com/cinque-terre-l745/cruises-boat-tours-tc48/" },
+  { name:"Cinque Terre — Tagesausflug ab Viareggio", area:"ab Viareggio", type:"🚐 Tagestour", color:CAT.sehen.color,
+    prov:"viator", price:"ab ca. €90", desc:"Bequem ohne eigenes Auto: Kleingruppen-Tagestour von Viareggio nach Cinque Terre, inkl. Transfer.",
+    url:"https://www.viator.com/tours/Versilia/The-Best-of-Cinque-Terre-full-day-from-Viareggio/d26227-56009P2" },
+  { name:"Carrara: Marmorsteinbruch Jeep-Tour + Lardo", area:"Carrara / Colonnata", type:"🚙 Jeep-Tour", color:CAT.drohne.color,
+    prov:"gyg", price:"ab ca. €45", desc:"Mit dem Geländewagen in die Marmorbrüche, wo Michelangelo seinen Stein holte — inkl. „Marmor-Kathedrale\" im Tunnel & Lardo-Verkostung. ~2,5 Std.",
+    url:"https://www.getyourguide.com/carrara-l151014/from-carrrara-marble-quarries-jeep-tour-with-lardo-tasting-t413190/" },
+  { name:"Carrara Marmor-Tour ab Lucca / Pisa (mit Transfer)", area:"ab Lucca / Pisa / La Spezia", type:"🚐 Tour + Transfer", color:CAT.drohne.color,
+    prov:"gyg", price:"ab ca. €90", desc:"Inkl. Abholung: Van-Tour zu den Steinbrüchen von Carrara mit Guide — ideal ohne eigene Anfahrt.",
+    url:"https://www.getyourguide.com/la-spezia-l1348/carrara-marble-tour-by-van-from-lucca-pisa-or-la-spezia-t594771/" },
+  { name:"Carrara Marble Tour (lokaler 4×4-Anbieter)", area:"Carrara", type:"🚙 Jeep-Tour", color:CAT.drohne.color,
+    prov:"local", price:null, desc:"Lokaler Veranstalter für 4×4-Touren in die Steinbrüche inkl. typischem Essen & Souvenir — direkt buchen.",
+    url:"https://www.carraramarbletour.it/en/" },
+  { name:"Pisa: Schiefer Turm — Tickets & Touren", area:"Pisa", type:"🏛️ Ticket", color:CAT.stadt.color,
+    prov:"gyg", price:null, desc:"Skip-the-line-Tickets für den Schiefen Turm & Dom, geführte Altstadt-Touren. Früh buchen, Zeitfenster oft schnell weg.",
+    url:"https://www.getyourguide.com/s/?q=Pisa%20Leaning%20Tower" },
+  { name:"Lucca: Stadtführung & Fahrradverleih", area:"Lucca", type:"🏛️ Stadt & Rad", color:CAT.stadt.color,
+    prov:"gyg", price:null, desc:"Geführte Altstadt-Touren, Food-Touren und Fahrräder für die Runde auf der Stadtmauer.",
+    url:"https://www.getyourguide.com/s/?q=Lucca%20Italy" },
+  { name:"Toskana: Weinprobe & Weingut-Besuch", area:"Lucca / Toskana", type:"🍷 Weinprobe", color:CAT.sehen.color,
+    prov:"gyg", price:null, desc:"Weinverkostungen auf Weingütern im Hinterland — Chianti & lokale Tropfen, oft mit Snacks/Mittagessen.",
+    url:"https://www.getyourguide.com/s/?q=Tuscany%20wine%20tasting" },
+  { name:"Viareggio: Kochkurs (Markt + Menü)", area:"Viareggio", type:"🍝 Kochkurs", color:CAT.drohne.color,
+    prov:"gyg", price:null, desc:"Mit Einkauf auf dem Markt, Kochdemo und gemeinsamem Essen bei Einheimischen — italienische Küche zum Mitnehmen.",
+    url:"https://www.getyourguide.com/viareggio-l103422/" },
+];
+
+function bookCardHTML(b){
+  const p = BOOK_PROV[b.prov];
+  return `
+  <div class="card" data-name="${(b.name+' '+b.area).toLowerCase()}">
+    <div class="top">
+      <div class="tagrow">
+        <span class="tag" style="background:${b.color}">${b.type}</span>
+        <span class="prov ${p.cls}">${p.label}</span>
+      </div>
+      <h3>${b.name}</h3>
+      <div class="meta"><span>📍 ${b.area}</span>${b.price?`<span class="price">${b.price}</span>`:''}</div>
+    </div>
+    <div class="body">${b.desc}</div>
+    <div class="links">
+      <a class="btn btn-book" href="${b.url}" target="_blank" rel="noopener">🎟️ Jetzt buchen →</a>
+    </div>
+  </div>`;
+}
+
+/* ---------- Render ---------- */
+const grid = document.getElementById('grid');
+const emptyEl = document.getElementById('empty');
+let activeFilter = 'all';
+let query = '';
+
+const mapsLink = s => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name+' '+s.area+' Italy')}`;
+const vidLink  = s => `https://www.youtube.com/results?search_query=${encodeURIComponent(s.name+' '+s.area+' drone 4k')}`;
+
+function droneBadge(st){
+  if(st==='ok')   return '<span class="badge b-ok">Fliegen OK ✓</span>';
+  if(st==='care') return '<span class="badge b-care">Mit Vorsicht</span>';
+  return '<span class="badge b-no">Eher verboten</span>';
+}
+
+function cardHTML(s){
+  const tags = s.tags.map(t=>`<span class="tag" style="background:${CAT[t].color}">${CAT[t].label}</span>`).join('');
+  const isDrone = s.tags.includes('drohne');
+  const drone = s.drone ? `
+    <div class="drone">
+      <div class="dh">🚁 Drohnen-Check ${droneBadge(s.drone.status)}</div>
+      <div>${s.drone.note}</div>
+    </div>` : '';
+  return `
+  <div class="card" data-tags="${s.tags.join(' ')}" data-name="${(s.name+' '+s.area).toLowerCase()}">
+    <div class="top">
+      <div class="tagrow">${tags}${isDrone?'':''}</div>
+      <h3>${s.name}</h3>
+      <div class="meta"><span>📍 ${s.area}</span><span>🚗 <b>${s.dist}</b> ab Nocchi</span></div>
+    </div>
+    <div class="body">${s.desc}</div>
+    ${drone}
+    <div class="links">
+      <a class="btn btn-map" href="${mapsLink(s)}" target="_blank" rel="noopener">🗺️ Karte öffnen</a>
+      <a class="btn btn-vid" href="${vidLink(s)}" target="_blank" rel="noopener">🎬 Videos</a>
+    </div>
+  </div>`;
+}
+
+function matches(s){
+  const tagOK = activeFilter==='all' || s.tags.includes(activeFilter);
+  const qOK = !query || (s.name+' '+s.area+' '+s.desc).toLowerCase().includes(query);
+  return tagOK && qOK;
+}
+
+function render(){
+  const isBook = activeFilter==='buchen';
+  document.getElementById('mapwrap').style.display = isBook ? 'none' : 'block';
+  document.getElementById('bookbanner').style.display = isBook ? 'block' : 'none';
+
+  if(isBook){
+    const vis = BOOKINGS.filter(b => !query || (b.name+' '+b.area+' '+b.desc).toLowerCase().includes(query));
+    grid.innerHTML = vis.map(bookCardHTML).join('');
+    emptyEl.style.display = vis.length ? 'none' : 'block';
+    return;
+  }
+
+  const visible = SPOTS.filter(matches);
+  grid.innerHTML = visible.map(cardHTML).join('');
+  emptyEl.style.display = visible.length ? 'none' : 'block';
+  updateMarkers(visible);
+  setTimeout(()=>map.invalidateSize(), 0); // Karte nach Tab-Wechsel korrekt einpassen
+}
+
+/* counts */
+function setCounts(){
+  document.getElementById('n-all').textContent = SPOTS.length;
+  Object.keys(CAT).forEach(c=>{
+    const el = document.getElementById('n-'+c);
+    if(el) el.textContent = SPOTS.filter(s=>s.tags.includes(c)).length;
+  });
+  document.getElementById('statCount').textContent = SPOTS.length;
+  document.getElementById('statDrone').textContent = SPOTS.filter(s=>s.tags.includes('drohne')).length;
+  document.getElementById('n-buchen').textContent = BOOKINGS.length;
+}
+
+/* ---------- Map ---------- */
+const map = L.map('map',{scrollWheelZoom:false}).setView([43.95,10.35],9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:18, attribution:'© OpenStreetMap'
+}).addTo(map);
+
+// Nocchi base marker
+L.marker(NOCCHI,{title:"Nocchi (Basis)"}).addTo(map)
+  .bindPopup("<b>🏠 Nocchi</b><br>deine Basis");
+L.circle(NOCCHI,{radius:100000,color:'#c25a38',weight:1,fillColor:'#c25a38',fillOpacity:.04,dashArray:'5,6'}).addTo(map);
+
+let markerLayer = L.layerGroup().addTo(map);
+function markerColor(s){
+  if(s.tags.includes('drohne')) return CAT.drohne.color;
+  return CAT[s.tags[0]].color;
+}
+function updateMarkers(list){
+  markerLayer.clearLayers();
+  list.forEach(s=>{
+    const isDrone = s.tags.includes('drohne');
+    const m = L.circleMarker([s.lat,s.lng],{
+      radius:9, color:'#fff', weight:2, fillColor:markerColor(s), fillOpacity:.95
+    });
+    m.bindPopup(`<b>${isDrone?'🚁 ':''}${s.name}</b><br><span style="color:#888">${s.area} · ${s.dist}</span><br>
+      <a href="${mapsLink(s)}" target="_blank" rel="noopener">Google Maps ↗</a>`);
+    m.addTo(markerLayer);
+  });
+}
+
+/* ---------- Events ---------- */
+document.getElementById('filters').addEventListener('click', e=>{
+  const btn = e.target.closest('.chip');
+  if(!btn) return;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  activeFilter = btn.dataset.f;
+  render();
+});
+document.getElementById('search').addEventListener('input', e=>{
+  query = e.target.value.trim().toLowerCase();
+  render();
+});
+
+setCounts();
+render();
+</script>
+</body>
+</html>
